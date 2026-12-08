@@ -95,21 +95,20 @@ class ServerUploadSelect(discord.ui.Select):
             )
             return
 
+        await interaction.response.defer(ephemeral=True, thinking=True)
+
         if not self.cog._bot_can_upload(guild):
-            await interaction.response.send_message(
-                f"❌ I need the **Manage Expressions** permission in **{guild.name}** to do that.",
-                ephemeral=True,
+            await interaction.edit_original_response(
+                content=f"❌ I need the **Manage Expressions** permission in **{guild.name}** to do that."
             )
             return
 
         if not await self.cog._user_can_manage_expressions(guild, interaction.user.id):
-            await interaction.response.send_message(
-                f"❌ You need the **Manage Expressions** permission in **{guild.name}** to do that.",
-                ephemeral=True,
+            await interaction.edit_original_response(
+                content=f"❌ You need the **Manage Expressions** permission in **{guild.name}** to do that."
             )
             return
 
-        await interaction.response.defer(ephemeral=True, thinking=True)
         result = await self.cog.upload_items_to_guild(guild, self.items)
         await self.cog._send_interaction_paginated(interaction, result, ephemeral=True)
 
@@ -374,11 +373,18 @@ class EmojiSteal(commands.Cog):
 
     @staticmethod
     async def _send_interaction_paginated(
-        interaction: discord.Interaction, text: str, *, ephemeral: bool = False
+        interaction: discord.Interaction,
+        text: str,
+        *,
+        ephemeral: bool = False,
+        view: Optional[discord.ui.View] = None,
     ) -> None:
         pages = list(pagify(text, delims=["\n", " "])) or ["Done."]
         try:
-            await interaction.edit_original_response(content=pages[0])
+            if view is not None:
+                await interaction.edit_original_response(content=pages[0], view=view)
+            else:
+                await interaction.edit_original_response(content=pages[0])
             for page in pages[1:]:
                 await interaction.followup.send(content=page, ephemeral=ephemeral)
         except discord.HTTPException:
@@ -506,8 +512,9 @@ class EmojiSteal(commands.Cog):
             await interaction.response.send_message(MISSING_EMOJIS, ephemeral=True)
             return
 
+        await interaction.response.defer(ephemeral=True, thinking=True)
+
         response = "\n".join(emoji.url for emoji in emojis)
-        pages = list(pagify(response))
 
         view: Optional[discord.ui.View] = None
         manageable_guilds = await self.get_manageable_guilds(
@@ -516,13 +523,9 @@ class EmojiSteal(commands.Cog):
         if manageable_guilds:
             view = ServerUploadView(self, manageable_guilds, emojis, interaction.user.id)
 
-        if view is not None:
-            await interaction.response.send_message(content=pages[0], ephemeral=True, view=view)
-        else:
-            await interaction.response.send_message(content=pages[0], ephemeral=True)
-
-        for page in pages[1:]:
-            await interaction.followup.send(content=page, ephemeral=True)
+        await self._send_interaction_paginated(
+            interaction, response, ephemeral=True, view=view
+        )
 
     @steal_command.command(name="upload")
     @commands.guild_only()
@@ -548,6 +551,8 @@ class EmojiSteal(commands.Cog):
                 return
 
             sticker_name = re.sub(r"\s+", " ", sticker.name).strip()[:30] or "stolen_sticker"
+            if len(sticker_name) < 2:
+                sticker_name = "stolen_sticker"
             if names:
                 joined_name = re.sub(r"\s+", " ", " ".join(names)).strip()[:30]
                 if len(joined_name) < 2:
