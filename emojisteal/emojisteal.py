@@ -102,18 +102,7 @@ class ServerUploadSelect(discord.ui.Select):
             )
             return
 
-        if guild.owner_id == interaction.user.id:
-            has_perm = True
-        else:
-            member = guild.get_member(interaction.user.id)
-            has_perm = bool(
-                member
-                and (
-                    member.guild_permissions.manage_emojis
-                    or getattr(member.guild_permissions, "create_expressions", False)
-                )
-            )
-        if not has_perm:
+        if not await self.cog._user_can_manage_expressions(guild, interaction.user.id):
             await interaction.response.send_message(
                 f"❌ You need the **Manage Expressions** permission in **{guild.name}** to do that.",
                 ephemeral=True,
@@ -218,6 +207,28 @@ class EmojiSteal(commands.Cog):
             return False
         perms = me.guild_permissions
         return perms.manage_emojis or getattr(perms, "create_expressions", False)
+
+    @staticmethod
+    async def _user_can_manage_expressions(guild: discord.Guild, user_id: int) -> bool:
+        if guild.owner_id == user_id:
+            return True
+
+        member = guild.get_member(user_id)
+        if member is None:
+            try:
+                member = await guild.fetch_member(user_id)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                return False
+
+        if member is None:
+            return False
+
+        perms = member.guild_permissions
+        return bool(
+            getattr(perms, "manage_emojis", False)
+            or getattr(perms, "manage_emojis_and_stickers", False)
+            or getattr(perms, "create_expressions", False)
+        )
 
     @staticmethod
     def format_permissions(perms: Sequence[str]) -> str:
@@ -349,25 +360,14 @@ class EmojiSteal(commands.Cog):
         ext = "gif" if sticker.format == discord.StickerFormatType.gif else "png"
         return f"sticker.{ext}"
 
-    def get_manageable_guilds(
+    async def get_manageable_guilds(
         self, user_id: int, current_guild_id: Optional[int] = None
     ) -> List[discord.Guild]:
         guilds: List[discord.Guild] = []
         for guild in self.bot.guilds:
             if guild.unavailable or not self._bot_can_upload(guild):
                 continue
-            if guild.owner_id == user_id:
-                has_perm = True
-            else:
-                member = guild.get_member(user_id)
-                has_perm = bool(
-                    member
-                    and (
-                        member.guild_permissions.manage_emojis
-                        or getattr(member.guild_permissions, "create_expressions", False)
-                    )
-                )
-            if has_perm:
+            if await self._user_can_manage_expressions(guild, user_id):
                 guilds.append(guild)
         guilds.sort(key=lambda g: (g.id != current_guild_id, g.name.lower()))
         return guilds[:25]
@@ -404,7 +404,7 @@ class EmojiSteal(commands.Cog):
                     results.append(STICKER_LOTTIE)
                     continue
 
-                sticker_name = re.sub(r"\s+", " ", item.name).strip()[:30]
+                sticker_name = re.sub(r"\s+", " ", item.name).strip()[:30] or "stolen_sticker"
                 if len(sticker_name) < 2:
                     sticker_name = "stolen_sticker"
 
@@ -510,7 +510,7 @@ class EmojiSteal(commands.Cog):
         pages = list(pagify(response))
 
         view: Optional[discord.ui.View] = None
-        manageable_guilds = self.get_manageable_guilds(
+        manageable_guilds = await self.get_manageable_guilds(
             interaction.user.id, interaction.guild_id
         )
         if manageable_guilds:
