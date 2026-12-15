@@ -6,7 +6,7 @@ from typing import Any, Dict, Final, List, Optional, Set, Union
 
 import discord
 from discord.http import Route
-from redbot.core import Config, commands
+from redbot.core import Config, app_commands, commands
 from redbot.core.bot import Red
 from redbot.core.utils.chat_formatting import humanize_list, humanize_number, humanize_timedelta
 
@@ -45,6 +45,8 @@ class Jail(commands.Cog):
         return member.id in trusted
 
     async def cog_check(self, ctx: commands.Context) -> bool:
+        if ctx.guild is None or not isinstance(ctx.author, discord.Member):
+            raise commands.NoPrivateMessage()
         if await self.is_authorized_staff(ctx.author):
             return True
         raise commands.UserFeedbackCheckFailure("❌ You do not have permission to use jail commands.")
@@ -155,12 +157,15 @@ class Jail(commands.Cog):
 
         self.f_clicks[message_id].add(user_id)
         await interaction.response.send_message("✅ You paid your respects.", ephemeral=True)
-        
+
         # Post clean output text to the channel
         route = Route("POST", "/channels/{channel_id}/messages", channel_id=interaction.channel_id)
         await self.bot.http.request(route, json={"content": f"F in chat from {interaction.user.display_name}"})
 
     @commands.hybrid_command(name="jail")
+    @commands.guild_only()
+    @app_commands.allowed_installs(guilds=True, users=False)
+    @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def jail(
         self,
         ctx: commands.Context,
@@ -219,11 +224,14 @@ class Jail(commands.Cog):
 
         # Send to channel via REST V2 route
         await self._send_raw_v2_payload(ctx.channel.id, channel_payload)
-        
+
         if ctx.interaction:
             await ctx.interaction.response.send_message("✅ Member successfully jailed.", ephemeral=True)
 
     @commands.hybrid_command(name="unjail")
+    @commands.guild_only()
+    @app_commands.allowed_installs(guilds=True, users=False)
+    @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def unjail(self, ctx: commands.Context, member: discord.Member):
         """Remove a native timeout from a member early."""
         if not ctx.guild.me.guild_permissions.moderate_members:
@@ -237,11 +245,15 @@ class Jail(commands.Cog):
             await ctx.send(f"❌ Failed to unjail member: {e}", ephemeral=True)
 
     @commands.hybrid_group(name="jailstaff")
+    @commands.guild_only()
+    @app_commands.allowed_installs(guilds=True, users=False)
+    @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def jailstaff(self, ctx: commands.Context):
         """Manage trusted staff for the jail system."""
         pass
 
     @jailstaff.command(name="add")
+    @commands.guild_only()
     async def jailstaff_add(self, ctx: commands.Context, member: discord.Member):
         """Add a trusted staff member (Server Owner or Bot Owner only)."""
         if ctx.author.id != ctx.guild.owner_id and not await self.bot.is_owner(ctx.author):
@@ -257,6 +269,7 @@ class Jail(commands.Cog):
         await ctx.send(f"✅ Added {member.mention} to trusted jail staff.", ephemeral=True)
 
     @jailstaff.command(name="remove")
+    @commands.guild_only()
     async def jailstaff_remove(self, ctx: commands.Context, member: discord.Member):
         """Remove a trusted staff member (Server Owner or Bot Owner only)."""
         if ctx.author.id != ctx.guild.owner_id and not await self.bot.is_owner(ctx.author):
@@ -272,6 +285,7 @@ class Jail(commands.Cog):
         await ctx.send(f"✅ Removed {member.mention} from trusted jail staff.", ephemeral=True)
 
     @jailstaff.command(name="list")
+    @commands.guild_only()
     async def jailstaff_list(self, ctx: commands.Context):
         """List trusted jail staff members."""
         if ctx.author.id != ctx.guild.owner_id and not await self.bot.is_owner(ctx.author):
