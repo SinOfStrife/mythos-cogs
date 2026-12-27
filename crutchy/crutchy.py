@@ -256,7 +256,7 @@ class Crutchy(commands.Cog):
     @app_commands.describe(
         action="Choose an SFW reaction GIF",
         user="Member or text to direct it at (optional)",
-        description="Custom message  (user give a 'your message')",
+        description="Custom message  (user gives a 'your message')",
     )
     async def crutchy_main(
         self,
