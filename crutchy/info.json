@@ -6,7 +6,7 @@
     "tags": ["fun", "reactions", "gifs", "images", "social", "sfw", "purrbot"],
     "end_user_data_statement": "This cog does not persistently store any End User Data. It only holds a temporary 3-second per-user cooldown in memory by user ID.",
     "requirements": [],
-    "min_bot_version": "3.5.25",
+    "min_bot_version": "3.5.0",
     "min_python_version": [3, 8, 1],
     "hidden": false,
     "disabled": false,
