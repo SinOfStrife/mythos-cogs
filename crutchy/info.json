@@ -1,0 +1,15 @@
+{
+    "author": ["sinofstrife"],
+    "description": "Send SFW reaction GIFs and images with /crutchy, /crutchyimg, and prefix shortcuts via the PurrBot API.",
+    "install_msg": "Thanks for installing Crutchy! Note: this cog makes requests to an external service (the PurrBot API at api.purrbot.site and cdn.purrbot.site) to fetch SFW GIFs and images. Run `[p]slash sync` after loading to register `/crutchy` and `/crutchyimg`.",
+    "short": "SFW reaction GIFs and images via PurrBot.",
+    "tags": ["fun", "reactions", "gifs", "images", "social", "sfw", "purrbot"],
+    "end_user_data_statement": "This cog does not persistently store any End User Data. It only holds a temporary 3-second per-user cooldown in memory by user ID.",
+    "requirements": [],
+    "min_bot_version": "3.5.25",
+    "min_python_version": [3, 8, 1],
+    "hidden": false,
+    "disabled": false,
+    "type": "COG",
+    "required_privileged_intents": {}
+}
